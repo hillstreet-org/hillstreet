@@ -26,6 +26,23 @@ The Open Connect repository's Pages configuration explicitly names `open-connect
 
 For a resource migration, inventory its URLs, routes, service bindings, build settings, OAuth callbacks, environment consumers and deployment credentials. For D1, record the database ID and validate a restore and schema and row parity before rebinding production. Start with one staging consumer and exercise reads, writes, and rollback before any production cutover. Retain the source until every consumer points to the verified target. Use the existing resource when a naming-only change would require a duplicate deployment or introduce unverified cost.
 
+## Project-specific service endpoints
+
+| Service | HillStreet | Master Kanor Case | Open Connect |
+| --- | --- | --- | --- |
+| Customer app | app.hillstreet.space | app.masterkanorcase.online | app.open-connect.site |
+| Staff admin | admin.hillstreet.space | admin.masterkanorcase.online | admin.open-connect.site |
+| API | api.hillstreet.space | api.masterkanorcase.online | api.open-connect.site |
+| Auth entry | auth.hillstreet.space | auth.masterkanorcase.online | auth.open-connect.site |
+| Documentation | docs.hillstreet.space | docs.masterkanorcase.online | docs.open-connect.site |
+| Webhooks | hooks.hillstreet.space | hooks.masterkanorcase.online | hooks.open-connect.site |
+| Status | status.hillstreet.space | status.masterkanorcase.online | status.open-connect.site |
+| Vector index | hillstreet-vector | master-kanor-case-vector | open-connect-vector |
+
+The hostnames are targets unless identified as live elsewhere in this inventory. Use distinct identity client registrations and API audiences per project. The existing id.hillstreet.space identity issuer can remain shared. Preserve each project's callback URLs, roles, sessions and user mappings. Protect staff admin with Cloudflare Access and check project roles in the backend. Require signature verification, replay checks and idempotent handling on webhook routes. Keep each project's index private to its backend, with tenant checks before retrieval. Match the embedding model and index dimension and verify account Free entitlement before activation.
+
+Use source-controlled documentation published with Pages for custom docs hostnames on the zero-dollar plan. GitBook Free can use a GitBook-hosted URL where available. A custom GitBook domain requires a plan that includes it. Only Open Connect should have checkout, billing webhooks and subscription entitlements.
+
 ## Shared organization services
 
 - Cloudflare Zero Trust team: `open-hillstreet`. Use it for owner and staff desktop enrollment and private infrastructure access.
