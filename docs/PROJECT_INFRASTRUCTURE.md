@@ -2,7 +2,7 @@
 
 HillStreet owns the organization infrastructure and has its own public site. Master Kanor Case and Open Connect are separate applications. Only Open Connect offers paid subscriptions.
 
-| Project | GitHub repository | Canonical public domain | Cloudflare Pages | Existing D1 |
+| Project | GitHub repository | Canonical public domain | Current Cloudflare Pages | Existing D1 |
 | --- | --- | --- | --- | --- |
 | HillStreet | `hillstreet-ph/hillstreet` | `hillstreet.space` | `hillstreet` | `hillstreet-space-db` |
 | Master Kanor Case | `hillstreet-ph/master-kanor-case` | `masterkanorcase.online` | `master-kanor-case` | `affidavit-db` and `affidavit-staging` |
@@ -10,13 +10,17 @@ HillStreet owns the organization infrastructure and has its own public site. Mas
 
 Use lowercase kebab-case with the project prefix for new resources, for example `hillstreet-worker`, `master-kanor-case-worker`, and `open-connect-worker`. Use a `-staging` suffix for staging resources. Record existing names as aliases until the deployed bindings and migration parity have been verified. The inventory above records resources found in the account. It does not establish which deployments bind or write to each database.
 
-## Cloudflare resource names
+## Canonical Cloudflare targets
 
-| Project | Pages deployment to retain | Operational database name | API Worker name for a verified API deployment |
-| --- | --- | --- | --- |
-| HillStreet | `hillstreet` | Existing `hillstreet-space-db`; target name `hillstreet-db` if a migration is needed | `hillstreet-api` |
-| Master Kanor Case | `master-kanor-case` | Existing `affidavit-db` and `affidavit-staging`; target names `master-kanor-case-db` and `master-kanor-case-db-staging` | `master-kanor-case-api` |
-| Open Connect | `open-connect-app` | Retain `open-connect-db` | `open-connect-api` |
+| Project | Pages frontend | API Worker | D1 operational database | Private object storage | MCP endpoint when enabled |
+| --- | --- | --- | --- | --- | --- |
+| HillStreet | `hillstreet-app` | `hillstreet-api` | `hillstreet-db` | `hillstreet-storage` | `mcp.hillstreet.space/mcp` (shared portal) |
+| Master Kanor Case | `master-kanor-case-app` | `master-kanor-case-api` | `master-kanor-case-db` | `master-kanor-case-storage` | Register a scoped upstream in the shared portal only if the project needs MCP access |
+| Open Connect | `open-connect-app` | `open-connect-api` | `open-connect-db` | `open-connect-storage` | `open-connect.site/mcp` (registered upstream) |
+
+The Pages names in this table are the canonical targets. HillStreet and Master Kanor Case currently deploy under the existing names listed above. Open Connect already matches. The API and storage names are deployment targets, not claims that each resource is provisioned or bound.
+
+Use separate project D1 bindings, authorization policies, and private storage. Reuse the organization's Zero Trust team and MCP portal. Keep public static site assets in Pages. For private files, verify bucket ownership, tenant access controls, and a restore before binding the application. R2 Standard has an included allowance but can charge overages. Under the US$0 policy, keep R2 provisioning and traffic gated until the account entitlement and an enforceable usage boundary are verified. Workers Free quotas apply across the account. See [Cloudflare pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
 
 The Open Connect repository's Pages configuration explicitly names `open-connect-app`. Cloudflare lists separate existing Workers named `open-connect`, `open-connect-edge`, and `open-connect-status`. The first two have their own `workers.dev` addresses and no listed custom domain or route. Confirm their runtime role and callers before deciding which, if either, should migrate to `open-connect-api`. Keep `open-connect-status` as the status Worker.
 
