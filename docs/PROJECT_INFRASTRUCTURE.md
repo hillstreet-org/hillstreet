@@ -43,6 +43,20 @@ The hostnames are targets unless identified as live elsewhere in this inventory.
 
 Use source-controlled documentation published with Pages for custom docs hostnames on the zero-dollar plan. GitBook Free can use a GitBook-hosted URL where available. A custom GitBook domain requires a plan that includes it. Only Open Connect should have checkout, billing webhooks and subscription entitlements.
 
+## Identity ownership and project isolation
+
+Cloudflare Access owns staff and desktop access. Keep the existing HillStreet login method until an alternative passes an Access test and owner recovery is confirmed. Customer authentication belongs to the application identity provider. Use the deployed HillStreet Identity service as the first-party issuer for the zero-dollar rollout, with distinct named OAuth clients, exact callback URLs, and application sessions. Configure separate token audiences for each API or MCP resource. Project owner and staff roles are scoped to that project. Map existing user IDs by verified issuer and subject before a migration; do not grant membership from an email string alone.
+
+| Project | OAuth web client | API audience | Dedicated MCP hostname target |
+| --- | --- | --- | --- |
+| HillStreet | hillstreet-app | https://api.hillstreet.space | mcp.hillstreet.space (organization portal, with a separate HillStreet upstream registration if needed) |
+| Master Kanor Case | master-kanor-case-app | https://api.masterkanorcase.online | mcp.masterkanorcase.online |
+| Open Connect | open-connect-app | https://api.open-connect.site | mcp.open-connect.site |
+
+The dedicated hostnames are rollout targets. Preserve Open Connect's current upstream at open-connect.site/mcp until the replacement works. Scope each upstream's tokens and tool authorization to its project. Keep staff access, customer access, and agent credentials independently revocable. The shared portal can aggregate approved upstreams without merging their data stores or permissions.
+
+The inspected Auth0 tenant is in a trial and lists an existing HillStreet web application. Reuse it for a staging evaluation only until its post-trial entitlement is verified. If Auth0 is adopted as the production issuer, create separate project client registrations and API resources. If Auth0 is also used for staff Access login, register a distinct confidential OIDC client for the Cloudflare Access callback and test it without replacing the current login method.
+
 ## Shared organization services
 
 - Cloudflare Zero Trust team: `open-hillstreet`. Use it for owner and staff desktop enrollment and private infrastructure access.
