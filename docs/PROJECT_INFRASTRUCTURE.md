@@ -10,6 +10,18 @@ HillStreet owns the organization infrastructure and has its own public site. Mas
 
 Use lowercase kebab-case with the project prefix for new resources, for example `hillstreet-worker`, `master-kanor-case-worker`, and `open-connect-worker`. Use a `-staging` suffix for staging resources. Record existing names as aliases until the deployed bindings and migration parity have been verified. The inventory above records resources found in the account. It does not establish which deployments bind or write to each database.
 
+## Cloudflare resource names
+
+| Project | Pages deployment to retain | Operational database name | API Worker name for a verified API deployment |
+| --- | --- | --- | --- |
+| HillStreet | `hillstreet` | Existing `hillstreet-space-db`; target name `hillstreet-db` if a migration is needed | `hillstreet-api` |
+| Master Kanor Case | `master-kanor-case` | Existing `affidavit-db` and `affidavit-staging`; target names `master-kanor-case-db` and `master-kanor-case-db-staging` | `master-kanor-case-api` |
+| Open Connect | `open-connect-app` | Retain `open-connect-db` | `open-connect-api` |
+
+The Open Connect repository's Pages configuration explicitly names `open-connect-app`. Cloudflare lists separate existing Workers named `open-connect`, `open-connect-edge`, and `open-connect-status`. The first two have their own `workers.dev` addresses and no listed custom domain or route. Confirm their runtime role and callers before deciding which, if either, should migrate to `open-connect-api`. Keep `open-connect-status` as the status Worker.
+
+For a resource migration, inventory its URLs, routes, service bindings, build settings, OAuth callbacks, environment consumers and deployment credentials. For D1, record the database ID and validate a restore and schema and row parity before rebinding production. Start with one staging consumer and exercise reads, writes, and rollback before any production cutover. Retain the source until every consumer points to the verified target. Use the existing resource when a naming-only change would require a duplicate deployment or introduce unverified cost.
+
 ## Shared organization services
 
 - Cloudflare Zero Trust team: `open-hillstreet`. Use it for owner and staff desktop enrollment and private infrastructure access.
