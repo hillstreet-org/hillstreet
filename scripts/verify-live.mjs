@@ -7,10 +7,10 @@ const argument = name => { const index = process.argv.indexOf(name); return inde
 const base = (argument('--base') || 'https://hillstreet.pages.dev').replace(/\/$/, '');
 const commit = argument('--commit') || process.env.GITHUB_SHA || '';
 const deadline = Date.now() + Number(argument('--timeout') || 600) * 1000;
-const pages = ['/', '/agency', '/influencers', '/cooperation', '/privacy'];
+const pages = ['/', '/agency', '/influencers', '/cooperation', '/catalog', '/privacy'];
 const machineFiles = ['/sitemap.xml', '/robots.txt'];
 const bundle = '/assets/website.js';
-const subPages = ['/agency', '/influencers', '/cooperation'];
+const subPages = ['/agency', '/influencers', '/cooperation', '/catalog'];
 const problems = [];
 const notes = [];
 const check = (condition, message) => { if (!condition) problems.push(message); };

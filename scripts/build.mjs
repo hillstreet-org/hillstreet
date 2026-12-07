@@ -11,7 +11,7 @@ for (const path of ['site/index.html','site/assets/index-D4yBHoPu.js','site/asse
 // the URL the site links and the canonical each page declares is the URL actually served.
 // The directory form (site/<slug>/index.html) answers /<slug> with a 308 to /<slug>/, which
 // makes every declared canonical point at a URL that redirects somewhere else.
-const agencySlugs = ['agency', 'influencers', 'cooperation'];
+const agencySlugs = ['agency', 'influencers', 'cooperation', 'catalog'];
 for (const slug of agencySlugs) {
   const path = `site/${slug}.html`;
   const page = await readFile(path, 'utf8');
