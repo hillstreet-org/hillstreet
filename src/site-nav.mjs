@@ -8,6 +8,7 @@ export const SITE_NAV = [
   { label: 'Agency', href: '/agency' },
   { label: 'Influencer Marketing', href: '/influencers' },
   { label: 'Cooperation', href: '/cooperation' },
+  { label: 'Catalog', href: '/catalog' },
   { label: 'Contact', href: '/#contact' },
 ];
 
