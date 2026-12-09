@@ -1,0 +1,8 @@
+public/_redirects
+node_modules/
+dist/
+.env
+.env.production
+.env.local
+.wrangler/
+*.tsbuildinfo

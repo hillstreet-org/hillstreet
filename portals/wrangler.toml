@@ -1,0 +1,19 @@
+name = "hillstreet-portals"
+main = "worker.ts"
+compatibility_date = "2025-01-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "single-page-application"
+
+[[routes]]
+pattern = "admin.hillstreet.space"
+custom_domain = true
+zone_name = "hillstreet.space"
+
+[[routes]]
+pattern = "portal.hillstreet.space"
+custom_domain = true
+zone_name = "hillstreet.space"
