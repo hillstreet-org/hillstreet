@@ -17,7 +17,7 @@ Open http://localhost:8080. Serve over HTTP rather than opening the HTML file di
 
 Live: https://hillstreet.space/
 
-Repository: https://github.com/hillstreet-ph/hillstreet . Current Cloudflare, Supabase, Sentry, security settings and verification results are in [PRODUCTION-SETUP.md](PRODUCTION-SETUP.md).
+Repository: https://github.com/hillstreet-org/hillstreet . Current Cloudflare, Supabase, Sentry, security settings and verification results are in [PRODUCTION-SETUP.md](PRODUCTION-SETUP.md).
 
 Run npm ci, npm test and npm run build before deploying. Cloudflare Pages runs npm test && npm run build automatically on main and publishes site/ with root functions/.
 
@@ -47,9 +47,9 @@ Only publish code and media you have permission to use. Original ownership and l
 
 ## Cloudflare Pages, Supabase and Sentry
 
-Repository: https://github.com/hillstreet-ph/hillstreet
+Repository: https://github.com/hillstreet-org/hillstreet
 
-Cloudflare Pages project: `hillstreet`. Production branch: `main`. Build command: `npm run build`. Output directory: `site`. Functions directory: root `functions/`. Node.js 22 or later. Run `npm ci`, `npm test`, and `npm run build` before deployment.
+Documented Cloudflare Pages project: `hillstreet`. Intended production branch: `main`. The actual Pages project and Git source require reconciliation (see issue #134); the canonical repository URL does not establish that deployment has migrated. Build command: `npm run build`. Output directory: `site`. Functions directory: root `functions/`. Node.js 22 or later. Run `npm ci`, `npm test`, and `npm run build` before deployment.
 
 Supabase project: `open-platform` (`huadtiuuoiriqrjpjxhr`). Dedicated table: `public.hillstreet_website_inquiries`. Applied schema is tracked in `supabase/website-inquiries.sql`; do not reapply this non-idempotent initial schema. Existing project tables are untouched. RLS is enabled, with no public table access or public RPC execution. The service-role key is stored only as a Cloudflare encrypted variable for preview and production. Do not put it in static files, GitHub, or client code.
 
