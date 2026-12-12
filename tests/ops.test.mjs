@@ -261,7 +261,7 @@ test('central backup mirror streams the source object and records its provenance
   const streamOf=bytes=>new ReadableStream({start(controller){controller.enqueue(bytes);controller.close();}});
   const saved=new Map();
   const BACKUPS={get:async key=>key==='inquiries/test.json'?{size:sourceBytes.byteLength,etag:'source-etag',httpMetadata:{contentType:'application/json'},customMetadata:{sha256:'source-sha'},body:streamOf(sourceBytes)}:null};
-  const MASTER_BACKUPS={put:async(key,body,options)=>{const chunks=[];const reader=body.getReader();let size=0;while(true){const {value,done}=await reader.read();if(done)break;chunks.push(value);size+=value.byteLength;}const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}saved.set(key,{bytes,options});return {key,size,etag:'destination-etag'};}};
+  const MASTER_BACKUPS={put:async(key,body,options)=>{const chunks=[];const reader=body.getReader();let size=0;while(true){const {value,done}=await reader.read();if(done)break;chunks.push(value);size+=value.byteLength;}const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}saved.set(key,{bytes,options});return {key,size,etag:'destination-etag'};},get:async key=>{const item=saved.get(key);return item?{body:streamOf(item.bytes)}:null;}};
   const result=await copyToMasterBackups({BACKUPS,MASTER_BACKUPS},'inquiries/test.json');
   assert.equal(result.key,'hillstreet-os/inquiries/test.json');
   assert.equal(result.size,sourceBytes.byteLength);
