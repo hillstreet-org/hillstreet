@@ -239,7 +239,7 @@ test('the source cron routes to the release mirror',async()=>{
   globalThis.fetch=async url=>{urls.push(String(url));return String(url).includes('/envelope/')?new Response('{}'):release(url);};
   const pending=[];
   try{
-    await worker.scheduled({cron:'43 * * * *'},{...env,BACKUPS:fakeStore(),MASTER_BACKUPS:fakeStore()},{waitUntil:task=>pending.push(task)});
+    await worker.scheduled({cron:'43 * * * *'},{...env,BACKUPS:fakeStore()},{waitUntil:task=>pending.push(task)});
     await assert.rejects(pending[0],/SHA-256 digest/);
     assert.ok(urls.some(url=>url.endsWith('/releases.atom')));
     assert.ok(urls.some(url=>url.endsWith('/releases/download/source-recovery-20261101T1840Z/hillstreet-source.sha256')));
@@ -272,13 +272,41 @@ test('central backup mirror streams the source object and records its provenance
   const saved=new Map();
   const BACKUPS={get:async key=>key==='inquiries/test.json'?{size:sourceBytes.byteLength,etag:'source-etag',httpMetadata:{contentType:'application/json'},customMetadata:{sha256:'source-sha'},body:streamOf(sourceBytes)}:null};
   const MASTER_BACKUPS={put:async(key,body,options)=>{const chunks=[];const reader=body.getReader();let size=0;while(true){const {value,done}=await reader.read();if(done)break;chunks.push(value);size+=value.byteLength;}const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}saved.set(key,{bytes,options});return {key,size,etag:'destination-etag'};},get:async key=>{const item=saved.get(key);return item?{body:streamOf(item.bytes)}:null;}};
-  const result=await copyToMasterBackups({BACKUPS,MASTER_BACKUPS},'inquiries/test.json');
-  assert.equal(result.key,'hillstreet-os/inquiries/test.json');
-  assert.equal(result.size,sourceBytes.byteLength);
-  assert.deepEqual(saved.get(result.key).bytes,sourceBytes);
-  assert.equal(saved.get(result.key).options.httpMetadata.contentType,'application/json');
-  assert.equal(saved.get(result.key).options.customMetadata.source_bucket,'hillstreet-website-backups');
-  assert.equal(saved.get(result.key).options.customMetadata.source_key,'inquiries/test.json');
+  const originalFixedLengthStream=globalThis.FixedLengthStream;
+  const lengths=new WeakMap();
+  globalThis.FixedLengthStream=class extends TransformStream {
+    constructor(length) {
+      let written=0;
+      super({
+        transform(chunk,controller) {
+          written+=chunk.byteLength;
+          controller.enqueue(chunk);
+        },
+        flush() {
+          assert.equal(written,length);
+        },
+      });
+      lengths.set(this.readable,length);
+    }
+  };
+  const put=MASTER_BACKUPS.put;
+  MASTER_BACKUPS.put=(key,body,options)=>{
+    assert.equal(lengths.get(body),sourceBytes.byteLength);
+    return put(key,body,options);
+  };
+  try {
+    const result=await copyToMasterBackups({BACKUPS,MASTER_BACKUPS},'inquiries/test.json');
+    assert.equal(result.key,'hillstreet-os/inquiries/test.json');
+    assert.equal(result.size,sourceBytes.byteLength);
+    assert.equal(result.sha256,await digestOf(sourceBytes));
+    assert.deepEqual(saved.get(result.key).bytes,sourceBytes);
+    assert.equal(saved.get(result.key).options.httpMetadata.contentType,'application/json');
+    assert.equal(saved.get(result.key).options.customMetadata.source_bucket,'hillstreet-website-backups');
+    assert.equal(saved.get(result.key).options.customMetadata.source_key,'inquiries/test.json');
+  } finally {
+    if (originalFixedLengthStream) globalThis.FixedLengthStream=originalFixedLengthStream;
+    else delete globalThis.FixedLengthStream;
+  }
 });
 
 test('central backup mirror rejects a missing source object',async()=>{
