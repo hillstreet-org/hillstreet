@@ -284,5 +284,5 @@ test('central backup mirror streams the source object and records its provenance
 test('central backup mirror rejects a missing source object',async()=>{
   const {copyToMasterBackups}=await import('../ops/worker.js');
   assert.equal(typeof copyToMasterBackups,'function','copyToMasterBackups must be exported as a testable production seam');
-  await assert.rejects(copyToMasterBackups({BACKUPS:{get:async()=>null},MASTER_BACKUPS:{put:async()=>assert.fail('must not write without source')}} ,'missing.json'),/source backup object is missing/);
+  await assert.rejects(copyToMasterBackups({BACKUPS:{get:async()=>null},MASTER_BACKUPS:{put:async()=>assert.fail('must not write without source')}} ,'missing.json'),/Source backup object is missing/);
 });
