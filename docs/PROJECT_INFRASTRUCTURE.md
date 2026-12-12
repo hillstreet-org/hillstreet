@@ -4,9 +4,9 @@ HillStreet owns the organization infrastructure and has its own public site. Mas
 
 | Project | GitHub repository | Canonical public domain | Current Cloudflare Pages | Existing D1 |
 | --- | --- | --- | --- | --- |
-| HillStreet | `hillstreet-ph/hillstreet` | `hillstreet.space` | `hillstreet` | `hillstreet-space-db` |
-| Master Kanor Case | `hillstreet-ph/master-kanor-case` | `masterkanorcase.online` | `master-kanor-case` | `affidavit-db` and `affidavit-staging` |
-| Open Connect | `hillstreet-ph/open-connect` | `open-connect.site` | `open-connect-app` | `open-connect-db` |
+| HillStreet | `hillstreet-org/hillstreet` | `hillstreet.space` | `hillstreet` | `hillstreet-space-db` |
+| Master Kanor Case | `hillstreet-org/master-kanor-case` | `masterkanorcase.online` | `master-kanor-case` | `affidavit-db` and `affidavit-staging` |
+| Open Connect | `hillstreet-org/open-connect` | `open-connect.site` | `open-connect-app` | `open-connect-db` |
 
 Use lowercase kebab-case with the project prefix for new resources, for example `hillstreet-worker`, `master-kanor-case-worker`, and `open-connect-worker`. Use a `-staging` suffix for staging resources. Record existing names as aliases until the deployed bindings and migration parity have been verified. The inventory above records resources found in the account. It does not establish which deployments bind or write to each database.
 

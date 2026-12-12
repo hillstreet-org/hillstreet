@@ -6,7 +6,7 @@ Verified October 26, 2026 (Asia/Manila).
 
 - Website: https://hillstreet.space/
 - www redirects to the HTTPS apex, preserving paths and query strings.
-- Private organization repository: https://github.com/hillstreet-ph/hillstreet
+- Public organization repository: https://github.com/hillstreet-org/hillstreet
 - Cloudflare Pages project: hillstreet, production branch main, output site, root functions directory.
 - Production build command: npm test && npm run build. Automatic production deployments are enabled. The deployment-check branch supports preview builds.
 - Verified application commit: 57bb6a5928212e2d1a2fdd81b0b02c80c9dff06e. Production deployment ID: 2f47f281-ab0e-4bf1-9c89-f9664358c12f.

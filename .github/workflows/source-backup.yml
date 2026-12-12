@@ -113,7 +113,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          base="https://github.com/hillstreet-ph/hillstreet/releases/download/$SOURCE_RECOVERY_TAG"
+          base="https://github.com/hillstreet-org/hillstreet/releases/download/$SOURCE_RECOVERY_TAG"
           for asset in hillstreet-source.sha256 hillstreet-source.bundle; do
             code=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 120 --location "$base/$asset")
             echo "$asset responded HTTP $code"

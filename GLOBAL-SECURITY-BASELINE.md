@@ -24,7 +24,7 @@ HillStreet currently meets its applicable domain/Worker baseline, including vali
 
 ## GitHub branch protection policy
 
-The hillstreet-ph organization reports the Free plan, and the hillstreet repository is public, so protected branches are available without a billing change. Protection is applied and read back from `main`:
+The canonical `hillstreet-org/hillstreet` repository is public. Verify the target organization's current plan and read back the `main` branch protection rules before relying on any protection guarantee:
 
 | Setting | Live value |
 | --- | --- |
@@ -41,8 +41,8 @@ The hillstreet-ph organization reports the Free plan, and the hillstreet reposit
 CodeQL and the third-party review bots are deliberately not required checks. On this plan CodeQL posts `Analyze (actions)`, `Analyze (javascript-typescript)` and a `CodeQL (skipping)` check; making them required would block every merge without adding a gate that can actually pass. Zero approving reviews is not independent review enforcement, because the organization currently reports one occupied seat. Raise `required_approving_review_count` to one as soon as a second eligible reviewer joins, then re-read the protection to confirm.
 
 ```bash
-gh api repos/hillstreet-ph/hillstreet/branches/main/protection
-gh api --method PUT repos/hillstreet-ph/hillstreet/branches/main/protection --input ops/github-main-protection.json
+gh api repos/hillstreet-org/hillstreet/branches/main/protection
+gh api --method PUT repos/hillstreet-org/hillstreet/branches/main/protection --input ops/github-main-protection.json
 ```
 
 Sources:

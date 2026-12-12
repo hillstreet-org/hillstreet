@@ -72,7 +72,7 @@ const fakeStore=()=>{const objects=new Map();const uploads=[];const sizeOf=v=>v 
           return {key,size:store.corruptSize?total-1:total};}};}};
   return store;};
 const MiB=1024*1024;
-const feedOf=tags=>`<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom">${tags.map(tag=>`<entry><id>433151714</id><link rel="alternate" type="text/html" href="https://github.com/hillstreet-ph/hillstreet/releases/tag/${tag}"/><title>${tag}</title></entry>`).join('')}</feed>`;
+const feedOf=tags=>`<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom">${tags.map(tag=>`<entry><id>433151714</id><link rel="alternate" type="text/html" href="https://github.com/hillstreet-org/hillstreet/releases/tag/${tag}"/><title>${tag}</title></entry>`).join('')}</feed>`;
 const releaseFetch=({bundle,sha256,tags=['source-recovery-20261101T1840Z'],feed,checksum,asset,on})=>async url=>{
   const key=String(url);if(on)on(key);
   if(key.endsWith('/releases.atom'))return feed?feed():new Response(feedOf(tags));
@@ -194,7 +194,7 @@ test('source sync defers until the first recovery release is published',async()=
   try{
     const result=await sourceSync({BACKUPS:store});
     assert.equal(result.deferred,true);assert.equal(result.reason,'No published recovery release yet');
-    assert.deepEqual(urls,['https://github.com/hillstreet-ph/hillstreet/releases.atom']);
+    assert.deepEqual(urls,['https://github.com/hillstreet-org/hillstreet/releases.atom']);
     assert.equal(store.objects.size,0);assert.equal(store.uploads.length,0);
   }
   finally{globalThis.fetch=original;}
