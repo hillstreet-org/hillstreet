@@ -5,21 +5,36 @@ const response = (value, status = 200) => Response.json(value, { status, headers
 const digest = async value => [...new Uint8Array(await crypto.subtle.digest('SHA-256', typeof value === 'string' ? new TextEncoder().encode(value) : value))].map(x => x.toString(16).padStart(2,'0')).join('');
 
 export async function copyToMasterBackups(env, sourceKey, destinationKey = `hillstreet-os/${sourceKey}`) {
-  if (!env.MASTER_BACKUPS) return { configured:false };
+  if (!env.MASTER_BACKUPS) throw new Error('Central backup R2 binding is missing');
   const source = await env.BACKUPS.get(sourceKey);
   if (!source || !source.body) throw new Error('Source backup object is missing');
   const sourceHash = createHash('sha256');
+  const stream = new FixedLengthStream(source.size);
+  const abort = new AbortController();
   const hashingBody = source.body.pipeThrough(new TransformStream({
-    transform(chunk, controller) { sourceHash.update(chunk); controller.enqueue(chunk); },
-  }));
-  const stored = await env.MASTER_BACKUPS.put(destinationKey, hashingBody, {
-    httpMetadata: source.httpMetadata,
-    customMetadata: {
-      ...(source.customMetadata || {}),
-      source_bucket: 'hillstreet-website-backups',
-      source_key: sourceKey,
+    transform(chunk, controller) {
+      sourceHash.update(chunk);
+      controller.enqueue(chunk);
     },
-  });
+  }));
+  const transfer = hashingBody.pipeTo(stream.writable, { signal: abort.signal });
+  let stored;
+  try {
+    [stored] = await Promise.all([
+      env.MASTER_BACKUPS.put(destinationKey, stream.readable, {
+        httpMetadata: source.httpMetadata,
+        customMetadata: {
+          ...source.customMetadata,
+          source_bucket: 'hillstreet-website-backups',
+          source_key: sourceKey,
+        },
+      }),
+      transfer,
+    ]);
+  } catch (error) {
+    abort.abort();
+    throw error;
+  }
   if (!stored || stored.size !== source.size) throw new Error('Central backup size verification failed');
   const expected = sourceHash.digest('hex');
   const copied = await env.MASTER_BACKUPS.get(destinationKey);
@@ -37,7 +52,7 @@ export async function copyToMasterBackups(env, sourceKey, destinationKey = `hill
 
 async function putBackup(env, key, value, options) {
   const stored = await env.BACKUPS.put(key, value, options);
-  await copyToMasterBackups(env, key);
+  if (env.CENTRAL_BACKUP_MIRROR === 'true') await copyToMasterBackups(env, key);
   return stored;
 }
 
@@ -119,9 +134,13 @@ async function pruneSourceBundles(env, keepKey) {
     bundles.push(...page.objects);
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
-  const newest = bundles.sort((a, b) => b.uploaded - a.uploaded).slice(KEEP_SOURCE_BUNDLES);
-  const removed = newest.filter(object => object.key !== keepKey).map(object => object.key);
-  if (removed.length) await env.BACKUPS.delete(removed);
+  const olderBundles = bundles
+    .filter(object => object.key !== keepKey)
+    .sort((a, b) => b.uploaded - a.uploaded);
+  const removed = olderBundles.slice(KEEP_SOURCE_BUNDLES - 1).map(object => object.key);
+  for (let offset = 0; offset < removed.length; offset += 1000) {
+    await env.BACKUPS.delete(removed.slice(offset, offset + 1000));
+  }
   return removed;
 }
 
@@ -166,7 +185,7 @@ export async function sourceSync(env) {
   if (state && JSON.parse(await state.text()).sha256 === expected) return { ok:true, unchanged:true, sha256:expected, tag };
   const key = `source/${expected.slice(0,16)}.bundle`;
   const mirrored = await mirrorBundle(env, `${download}/hillstreet-source.bundle`, key, expected, tag);
-  await copyToMasterBackups(env, key);
+  if (env.CENTRAL_BACKUP_MIRROR === 'true') await copyToMasterBackups(env, key);
   const pruned = await pruneSourceBundles(env, key);
   const result = { ok:true, tag, key, sha256:expected, bytes:mirrored, synced_at:new Date().toISOString(), pruned };
   await putBackup(env, 'operations/latest-source.json', JSON.stringify(result), { httpMetadata:{contentType:'application/json'} });
@@ -187,7 +206,7 @@ export async function health(env) {
   const invalid = await fetch('https://hillstreet.space/api/contact', { method:'POST', headers:{Origin:'https://hillstreet.space','Content-Type':'application/json'}, body:'{}', signal:AbortSignal.timeout(15000) });
   if (invalid.status !== 400) throw new Error('Contact endpoint health check failed: HTTP '+invalid.status);
   const result = { ok:true, checked_at:new Date().toISOString(), site:200, subpages:SUBPAGES, contact_validation:400 };
-  await putBackup(env, 'operations/health.json', JSON.stringify(result), { httpMetadata:{contentType:'application/json'} });
+  await env.BACKUPS.put('operations/health.json', JSON.stringify(result), { httpMetadata:{contentType:'application/json'} });
   return result;
 }
 
@@ -280,7 +299,6 @@ export default {
     } catch (error) { console.error(error.message); return response({ok:false,error:error.message},500); }
   },
   async scheduled(event,env,ctx) {
-    if (!env.MASTER_BACKUPS) throw new Error('Central backup R2 binding is missing');
     ctx.waitUntil((async()=>{
       const job = event.cron === '25 18 * * *' ? ['backup job',() => backup(env)] : event.cron === '43 * * * *' ? ['source bundle sync',() => sourceSync(env)] : ['hourly health check',() => health(env)];
       try { return await job[1](); }
