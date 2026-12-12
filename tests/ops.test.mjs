@@ -252,3 +252,27 @@ test('backup does not report success after database failure',async()=>{
   try{await assert.rejects(backup({...env,BACKUPS:{put:async()=>assert.fail('must not write a failed export')}}));assert.deepEqual(checkins,['in_progress','error']);}
   finally{globalThis.fetch=original;}
 });
+
+
+test('central backup mirror streams the source object and records its provenance',async()=>{
+  const {copyToMasterBackups}=await import('../ops/worker.js');
+  assert.equal(typeof copyToMasterBackups,'function','copyToMasterBackups must be exported as a testable production seam');
+  const sourceBytes=new TextEncoder().encode('private backup payload');
+  const streamOf=bytes=>new ReadableStream({start(controller){controller.enqueue(bytes);controller.close();}});
+  const saved=new Map();
+  const BACKUPS={get:async key=>key==='inquiries/test.json'?{size:sourceBytes.byteLength,etag:'source-etag',httpMetadata:{contentType:'application/json'},customMetadata:{sha256:'source-sha'},body:streamOf(sourceBytes)}:null};
+  const MASTER_BACKUPS={put:async(key,body,options)=>{const chunks=[];const reader=body.getReader();let size=0;while(true){const {value,done}=await reader.read();if(done)break;chunks.push(value);size+=value.byteLength;}const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}saved.set(key,{bytes,options});return {key,size,etag:'destination-etag'};}};
+  const result=await copyToMasterBackups({BACKUPS,MASTER_BACKUPS},'inquiries/test.json');
+  assert.equal(result.key,'hillstreet-os/inquiries/test.json');
+  assert.equal(result.size,sourceBytes.byteLength);
+  assert.deepEqual(saved.get(result.key).bytes,sourceBytes);
+  assert.equal(saved.get(result.key).options.httpMetadata.contentType,'application/json');
+  assert.equal(saved.get(result.key).options.customMetadata.source_bucket,'hillstreet-website-backups');
+  assert.equal(saved.get(result.key).options.customMetadata.source_key,'inquiries/test.json');
+});
+
+test('central backup mirror rejects a missing source object',async()=>{
+  const {copyToMasterBackups}=await import('../ops/worker.js');
+  assert.equal(typeof copyToMasterBackups,'function','copyToMasterBackups must be exported as a testable production seam');
+  await assert.rejects(copyToMasterBackups({BACKUPS:{get:async()=>null},MASTER_BACKUPS:{put:async()=>assert.fail('must not write without source')}} ,'missing.json'),/source backup object is missing/);
+});
