@@ -3,7 +3,7 @@ const TABLE = 'hillstreet_website_inquiries';
 const MONITOR = 'hillstreet-daily-backup';
 const response = (value, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 const digest = async value => [...new Uint8Array(await crypto.subtle.digest('SHA-256', typeof value === 'string' ? new TextEncoder().encode(value) : value))].map(x => x.toString(16).padStart(2,'0')).join('');
-const SOURCE_REPOSITORY = 'https://github.com/hillstreet-ph/hillstreet';
+const SOURCE_REPOSITORY = 'https://github.com/hillstreet-org/hillstreet';
 const SOURCE_TAG_PREFIX = 'source-recovery-';
 const SOURCE_PART_BYTES = 8 * 1024 * 1024;
 const MAX_SOURCE_BYTES = 4 * 1024 * 1024 * 1024;
