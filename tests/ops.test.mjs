@@ -57,12 +57,22 @@ test('source recovery upload requires a matching checksum',async()=>{
 });
 const digestOf=async value=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',value))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const fakeStore=()=>{const objects=new Map();const uploads=[];const sizeOf=v=>v instanceof Uint8Array?v.byteLength:String(v).length;
+  const toBytes=async value=>{
+    if(value instanceof Uint8Array)return value.slice();
+    if(typeof value==='string')return new TextEncoder().encode(value);
+    if(value&&typeof value.getReader==='function'){
+      const reader=value.getReader();const chunks=[];let size=0;
+      while(true){const {value,done}=await reader.read();if(done)break;chunks.push(value);size+=value.byteLength;}
+      const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}return bytes;
+    }
+    return new TextEncoder().encode(String(value));
+  };
   const store={objects,uploads,corruptSize:false,
-    seed:(k,v,uploaded)=>objects.set(k,{value:v,uploaded:uploaded||new Date()}),
-    put:async(k,v)=>{store.seed(k,v);return {size:sizeOf(v)};},
-    get:async k=>objects.has(k)?{size:sizeOf(objects.get(k).value),text:async()=>{const v=objects.get(k).value;return typeof v==='string'?v:new TextDecoder().decode(v);}}:null,
+    seed:(k,v,uploaded)=>objects.set(k,{value:v,uploaded:uploaded||new Date(),httpMetadata:{},customMetadata:{}}),
+    put:async(k,v,options={})=>{const value=await toBytes(v);store.seed(k,value);const record=objects.get(k);record.httpMetadata=options.httpMetadata||{};record.customMetadata=options.customMetadata||{};return {key:k,size:value.byteLength,etag:'fake-etag'};},
+    get:async k=>objects.has(k)?(()=>{const record=objects.get(k);const bytes=record.value instanceof Uint8Array?record.value:new TextEncoder().encode(String(record.value));return {size:bytes.byteLength,etag:'fake-etag',httpMetadata:record.httpMetadata||{},customMetadata:record.customMetadata||{},body:new ReadableStream({start(controller){controller.enqueue(bytes.slice());controller.close();}}),text:async()=>new TextDecoder().decode(bytes)};})():null,
     delete:async k=>{const keys=[].concat(k);if(!keys.length||keys.length>1000)throw new Error('delete: The number of keys in the request must be between 1 and 1000 inclusive. (10027)');for(const key of keys)objects.delete(key);},
-    list:async({prefix=''}={})=>({objects:[...objects].filter(([key])=>key.startsWith(prefix)).map(([key,record])=>({key,size:sizeOf(record.value),uploaded:record.uploaded})),truncated:false}),
+    list:async({prefix='',limit=1000}={})=>({objects:[...objects].filter(([key])=>key.startsWith(prefix)).slice(0,limit).map(([key,record])=>({key,size:sizeOf(record.value),uploaded:record.uploaded})),truncated:false}),
     createMultipartUpload:async key=>{const upload={key,parts:new Map(),aborted:false,completed:false};uploads.push(upload);
       return {uploadPart:async(number,value)=>{upload.parts.set(number,value.slice(0));return {partNumber:number,etag:`${number}-etag`};},
         abort:async()=>{upload.aborted=true;},
@@ -229,7 +239,7 @@ test('the source cron routes to the release mirror',async()=>{
   globalThis.fetch=async url=>{urls.push(String(url));return String(url).includes('/envelope/')?new Response('{}'):release(url);};
   const pending=[];
   try{
-    await worker.scheduled({cron:'43 * * * *'},{...env,BACKUPS:fakeStore()},{waitUntil:task=>pending.push(task)});
+    await worker.scheduled({cron:'43 * * * *'},{...env,BACKUPS:fakeStore(),MASTER_BACKUPS:fakeStore()},{waitUntil:task=>pending.push(task)});
     await assert.rejects(pending[0],/SHA-256 digest/);
     assert.ok(urls.some(url=>url.endsWith('/releases.atom')));
     assert.ok(urls.some(url=>url.endsWith('/releases/download/source-recovery-20261101T1840Z/hillstreet-source.sha256')));
