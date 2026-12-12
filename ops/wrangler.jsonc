@@ -11,6 +11,10 @@
     {
       "binding": "FILES",
       "bucket_name": "hillstreet-os"
+    },
+    {
+      "binding": "MASTER_BACKUPS",
+      "bucket_name": "master-backups-os"
     }
   ],
   "triggers": {
@@ -22,6 +26,10 @@
   },
   "vars": {
     "SUPABASE_URL": "https://huadtiuuoiriqrjpjxhr.supabase.co",
-    "SENTRY_DSN": "https://a6de033c24b5114420e12ac732439c25@o4512041160015872.ingest.us.sentry.io/4512318811668480"
-  }
+    "SENTRY_DSN": "https://a6de033c24b5114420e12ac732439c25@o4512041160015872.ingest.us.sentry.io/4512318811668480",
+    "CENTRAL_BACKUP_MIRROR": "false"
+  },
+  "compatibility_flags": [
+    "nodejs_compat"
+  ]
 }

@@ -3,6 +3,59 @@ const TABLE = 'hillstreet_website_inquiries';
 const MONITOR = 'hillstreet-daily-backup';
 const response = (value, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 const digest = async value => [...new Uint8Array(await crypto.subtle.digest('SHA-256', typeof value === 'string' ? new TextEncoder().encode(value) : value))].map(x => x.toString(16).padStart(2,'0')).join('');
+
+export async function copyToMasterBackups(env, sourceKey, destinationKey = `hillstreet-os/${sourceKey}`) {
+  if (!env.MASTER_BACKUPS) throw new Error('Central backup R2 binding is missing');
+  const source = await env.BACKUPS.get(sourceKey);
+  if (!source || !source.body) throw new Error('Source backup object is missing');
+  const sourceHash = createHash('sha256');
+  const stream = new FixedLengthStream(source.size);
+  const abort = new AbortController();
+  const hashingBody = source.body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      sourceHash.update(chunk);
+      controller.enqueue(chunk);
+    },
+  }));
+  const transfer = hashingBody.pipeTo(stream.writable, { signal: abort.signal });
+  let stored;
+  try {
+    [stored] = await Promise.all([
+      env.MASTER_BACKUPS.put(destinationKey, stream.readable, {
+        httpMetadata: source.httpMetadata,
+        customMetadata: {
+          ...source.customMetadata,
+          source_bucket: 'hillstreet-website-backups',
+          source_key: sourceKey,
+        },
+      }),
+      transfer,
+    ]);
+  } catch (error) {
+    abort.abort();
+    throw error;
+  }
+  if (!stored || stored.size !== source.size) throw new Error('Central backup size verification failed');
+  const expected = sourceHash.digest('hex');
+  const copied = await env.MASTER_BACKUPS.get(destinationKey);
+  if (!copied || !copied.body) throw new Error('Central backup read-back verification failed');
+  const copiedHash = createHash('sha256');
+  const reader = copied.body.getReader();
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    copiedHash.update(value);
+  }
+  if (copiedHash.digest('hex') !== expected) throw new Error('Central backup checksum verification failed');
+  return { configured:true, key:destinationKey, size:stored.size, sha256:expected };
+}
+
+async function putBackup(env, key, value, options) {
+  const stored = await env.BACKUPS.put(key, value, options);
+  if (env.CENTRAL_BACKUP_MIRROR === 'true') await copyToMasterBackups(env, key);
+  return stored;
+}
+
 const SOURCE_REPOSITORY = 'https://github.com/hillstreet-org/hillstreet';
 const SOURCE_TAG_PREFIX = 'source-recovery-';
 const SOURCE_PART_BYTES = 8 * 1024 * 1024;
@@ -81,9 +134,13 @@ async function pruneSourceBundles(env, keepKey) {
     bundles.push(...page.objects);
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
-  const newest = bundles.sort((a, b) => b.uploaded - a.uploaded).slice(KEEP_SOURCE_BUNDLES);
-  const removed = newest.filter(object => object.key !== keepKey).map(object => object.key);
-  if (removed.length) await env.BACKUPS.delete(removed);
+  const olderBundles = bundles
+    .filter(object => object.key !== keepKey)
+    .sort((a, b) => b.uploaded - a.uploaded);
+  const removed = olderBundles.slice(KEEP_SOURCE_BUNDLES - 1).map(object => object.key);
+  for (let offset = 0; offset < removed.length; offset += 1000) {
+    await env.BACKUPS.delete(removed.slice(offset, offset + 1000));
+  }
   return removed;
 }
 
@@ -128,9 +185,10 @@ export async function sourceSync(env) {
   if (state && JSON.parse(await state.text()).sha256 === expected) return { ok:true, unchanged:true, sha256:expected, tag };
   const key = `source/${expected.slice(0,16)}.bundle`;
   const mirrored = await mirrorBundle(env, `${download}/hillstreet-source.bundle`, key, expected, tag);
+  if (env.CENTRAL_BACKUP_MIRROR === 'true') await copyToMasterBackups(env, key);
   const pruned = await pruneSourceBundles(env, key);
   const result = { ok:true, tag, key, sha256:expected, bytes:mirrored, synced_at:new Date().toISOString(), pruned };
-  await env.BACKUPS.put('operations/latest-source.json', JSON.stringify(result), { httpMetadata:{contentType:'application/json'} });
+  await putBackup(env, 'operations/latest-source.json', JSON.stringify(result), { httpMetadata:{contentType:'application/json'} });
   return result;
 }
 
@@ -161,14 +219,14 @@ export async function backupFiles(env,stamp) {
       const original=await env.FILES.get(item.key);
       if (!original) throw new Error('File changed during backup');
       const key=`business-files/${stamp}/objects/${item.key}`;
-      const saved=await env.BACKUPS.put(key,original.body,{httpMetadata:original.httpMetadata,customMetadata:{source_etag:item.etag}});
+      const saved=await putBackup(env,key,original.body,{httpMetadata:original.httpMetadata,customMetadata:{source_etag:item.etag}});
       if (!saved || saved.size !== item.size) throw new Error('File backup size verification failed');
       files.push({source_key:item.key,backup_key:key,size:item.size,source_etag:item.etag});
     }
     cursor=page.truncated?page.cursor:undefined;
   } while(cursor);
   const manifest=`business-files/${stamp}/_manifest.json`;
-  await env.BACKUPS.put(manifest,JSON.stringify({created_at:new Date().toISOString(),files}),{httpMetadata:{contentType:'application/json'}});
+  await putBackup(env,manifest,JSON.stringify({created_at:new Date().toISOString(),files}),{httpMetadata:{contentType:'application/json'}});
   return {file_count:files.length,configured:true,manifest};
 }
 
@@ -193,12 +251,12 @@ export async function backup(env) {
     const data = JSON.stringify({format_version:1,table:TABLE,created_at:cutoff,rows});
     const sha256 = await digest(data);
     const key = `inquiries/${cutoff.replaceAll(':','-')}-${id}.json`;
-    await env.BACKUPS.put(key,data,{httpMetadata:{contentType:'application/json'},customMetadata:{sha256,row_count:String(rows.length)}});
+    await putBackup(env,key,data,{httpMetadata:{contentType:'application/json'},customMetadata:{sha256,row_count:String(rows.length)}});
     const stored = await env.BACKUPS.get(key);
     if (!stored || await digest(await stored.text()) !== sha256) throw new Error('Backup read-back checksum failed');
     const fileSnapshot=await backupFiles(env,cutoff.replaceAll(':','-')+'-'+id);
     const result = {ok:true,key,sha256,row_count:rows.length,created_at:cutoff,...fileSnapshot};
-    await env.BACKUPS.put('operations/latest-backup.json',JSON.stringify(result),{httpMetadata:{contentType:'application/json'}});
+    await putBackup(env,'operations/latest-backup.json',JSON.stringify(result),{httpMetadata:{contentType:'application/json'}});
     await sentry(env,'check_in',{check_in_id:id,monitor_slug:MONITOR,status:'ok',environment:'production'});
     return result;
   } catch (error) {
@@ -223,7 +281,7 @@ export default {
         const sha256=await digest(bytes);
         if (!size || sha256 !== request.headers.get('X-Backup-Sha256')) return response({error:'Archive checksum mismatch'},400);
         const key=`source/${new Date().toISOString().replaceAll(':','-')}-${crypto.randomUUID()}.bundle`;
-        await env.BACKUPS.put(key,bytes,{httpMetadata:{contentType:'application/octet-stream'},customMetadata:{sha256}});
+        await putBackup(env,key,bytes,{httpMetadata:{contentType:'application/octet-stream'},customMetadata:{sha256}});
         return response({ok:true,key,sha256,bytes:size},201);
       }
       if (request.method === 'GET' && path === '/status') {

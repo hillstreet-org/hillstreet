@@ -57,12 +57,22 @@ test('source recovery upload requires a matching checksum',async()=>{
 });
 const digestOf=async value=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',value))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const fakeStore=()=>{const objects=new Map();const uploads=[];const sizeOf=v=>v instanceof Uint8Array?v.byteLength:String(v).length;
+  const toBytes=async value=>{
+    if(value instanceof Uint8Array)return value.slice();
+    if(typeof value==='string')return new TextEncoder().encode(value);
+    if(value&&typeof value.getReader==='function'){
+      const reader=value.getReader();const chunks=[];let size=0;
+      while(true){const {value,done}=await reader.read();if(done)break;chunks.push(value);size+=value.byteLength;}
+      const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}return bytes;
+    }
+    return new TextEncoder().encode(String(value));
+  };
   const store={objects,uploads,corruptSize:false,
-    seed:(k,v,uploaded)=>objects.set(k,{value:v,uploaded:uploaded||new Date()}),
-    put:async(k,v)=>{store.seed(k,v);return {size:sizeOf(v)};},
-    get:async k=>objects.has(k)?{size:sizeOf(objects.get(k).value),text:async()=>{const v=objects.get(k).value;return typeof v==='string'?v:new TextDecoder().decode(v);}}:null,
+    seed:(k,v,uploaded)=>objects.set(k,{value:v,uploaded:uploaded||new Date(),httpMetadata:{},customMetadata:{}}),
+    put:async(k,v,options={})=>{const value=await toBytes(v);store.seed(k,value);const record=objects.get(k);record.httpMetadata=options.httpMetadata||{};record.customMetadata=options.customMetadata||{};return {key:k,size:value.byteLength,etag:'fake-etag'};},
+    get:async k=>objects.has(k)?(()=>{const record=objects.get(k);const bytes=record.value instanceof Uint8Array?record.value:new TextEncoder().encode(String(record.value));return {size:bytes.byteLength,etag:'fake-etag',httpMetadata:record.httpMetadata||{},customMetadata:record.customMetadata||{},body:new ReadableStream({start(controller){controller.enqueue(bytes.slice());controller.close();}}),text:async()=>new TextDecoder().decode(bytes)};})():null,
     delete:async k=>{const keys=[].concat(k);if(!keys.length||keys.length>1000)throw new Error('delete: The number of keys in the request must be between 1 and 1000 inclusive. (10027)');for(const key of keys)objects.delete(key);},
-    list:async({prefix=''}={})=>({objects:[...objects].filter(([key])=>key.startsWith(prefix)).map(([key,record])=>({key,size:sizeOf(record.value),uploaded:record.uploaded})),truncated:false}),
+    list:async({prefix='',limit=1000}={})=>({objects:[...objects].filter(([key])=>key.startsWith(prefix)).slice(0,limit).map(([key,record])=>({key,size:sizeOf(record.value),uploaded:record.uploaded})),truncated:false}),
     createMultipartUpload:async key=>{const upload={key,parts:new Map(),aborted:false,completed:false};uploads.push(upload);
       return {uploadPart:async(number,value)=>{upload.parts.set(number,value.slice(0));return {partNumber:number,etag:`${number}-etag`};},
         abort:async()=>{upload.aborted=true;},
@@ -251,4 +261,56 @@ test('backup does not report success after database failure',async()=>{
   globalThis.fetch=async(url,options)=>{if(String(url).includes('/envelope/')){checkins.push(JSON.parse(options.body.split('\n')[2]).status);return new Response('{}');}return new Response('error',{status:500});};
   try{await assert.rejects(backup({...env,BACKUPS:{put:async()=>assert.fail('must not write a failed export')}}));assert.deepEqual(checkins,['in_progress','error']);}
   finally{globalThis.fetch=original;}
+});
+
+
+test('central backup mirror streams the source object and records its provenance',async()=>{
+  const {copyToMasterBackups}=await import('../ops/worker.js');
+  assert.equal(typeof copyToMasterBackups,'function','copyToMasterBackups must be exported as a testable production seam');
+  const sourceBytes=new TextEncoder().encode('private backup payload');
+  const streamOf=bytes=>new ReadableStream({start(controller){controller.enqueue(bytes);controller.close();}});
+  const saved=new Map();
+  const BACKUPS={get:async key=>key==='inquiries/test.json'?{size:sourceBytes.byteLength,etag:'source-etag',httpMetadata:{contentType:'application/json'},customMetadata:{sha256:'source-sha'},body:streamOf(sourceBytes)}:null};
+  const MASTER_BACKUPS={put:async(key,body,options)=>{const chunks=[];const reader=body.getReader();let size=0;while(true){const {value,done}=await reader.read();if(done)break;chunks.push(value);size+=value.byteLength;}const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}saved.set(key,{bytes,options});return {key,size,etag:'destination-etag'};},get:async key=>{const item=saved.get(key);return item?{body:streamOf(item.bytes)}:null;}};
+  const originalFixedLengthStream=globalThis.FixedLengthStream;
+  const lengths=new WeakMap();
+  globalThis.FixedLengthStream=class extends TransformStream {
+    constructor(length) {
+      let written=0;
+      super({
+        transform(chunk,controller) {
+          written+=chunk.byteLength;
+          controller.enqueue(chunk);
+        },
+        flush() {
+          assert.equal(written,length);
+        },
+      });
+      lengths.set(this.readable,length);
+    }
+  };
+  const put=MASTER_BACKUPS.put;
+  MASTER_BACKUPS.put=(key,body,options)=>{
+    assert.equal(lengths.get(body),sourceBytes.byteLength);
+    return put(key,body,options);
+  };
+  try {
+    const result=await copyToMasterBackups({BACKUPS,MASTER_BACKUPS},'inquiries/test.json');
+    assert.equal(result.key,'hillstreet-os/inquiries/test.json');
+    assert.equal(result.size,sourceBytes.byteLength);
+    assert.equal(result.sha256,await digestOf(sourceBytes));
+    assert.deepEqual(saved.get(result.key).bytes,sourceBytes);
+    assert.equal(saved.get(result.key).options.httpMetadata.contentType,'application/json');
+    assert.equal(saved.get(result.key).options.customMetadata.source_bucket,'hillstreet-website-backups');
+    assert.equal(saved.get(result.key).options.customMetadata.source_key,'inquiries/test.json');
+  } finally {
+    if (originalFixedLengthStream) globalThis.FixedLengthStream=originalFixedLengthStream;
+    else delete globalThis.FixedLengthStream;
+  }
+});
+
+test('central backup mirror rejects a missing source object',async()=>{
+  const {copyToMasterBackups}=await import('../ops/worker.js');
+  assert.equal(typeof copyToMasterBackups,'function','copyToMasterBackups must be exported as a testable production seam');
+  await assert.rejects(copyToMasterBackups({BACKUPS:{get:async()=>null},MASTER_BACKUPS:{put:async()=>assert.fail('must not write without source')}} ,'missing.json'),/Source backup object is missing/);
 });
