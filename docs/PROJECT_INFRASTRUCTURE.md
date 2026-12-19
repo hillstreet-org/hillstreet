@@ -4,7 +4,7 @@ HillStreet owns the organization infrastructure and has its own public site. Mas
 
 | Project | GitHub repository | Canonical public domain | Current Cloudflare Pages | Existing D1 |
 | --- | --- | --- | --- | --- |
-| HillStreet | `hillstreet-org/hillstreet` | `hillstreet.space` | `hillstreet` | `hillstreet-space-db` |
+| HillStreet | `hillstreet-org/hillstreet` | `hillstreet.space` | `hillstreet-app` | `hillstreet-space-db` |
 | Master Kanor Case | `hillstreet-org/master-kanor-case` | `masterkanorcase.online` | `master-kanor-case` | `affidavit-db` and `affidavit-staging` |
 | Open Connect | `hillstreet-org/open-connect` | `open-connect.site` | `open-connect-app` | `open-connect-db` |
 
@@ -18,7 +18,7 @@ Use lowercase kebab-case with the project prefix for new resources, for example 
 | Master Kanor Case | `master-kanor-case-app` | `master-kanor-case-api` | `master-kanor-case-db` | `master-kanor-case-storage` | Register a scoped upstream in the shared portal only if the project needs MCP access |
 | Open Connect | `open-connect-app` | `open-connect-api` | `open-connect-db` | `open-connect-storage` | `open-connect.site/mcp` (registered upstream) |
 
-The Pages names in this table are the canonical targets. HillStreet and Master Kanor Case currently deploy under the existing names listed above. Open Connect already matches. The API and storage names are deployment targets, not claims that each resource is provisioned or bound.
+The Pages names in this table are the canonical targets. HillStreet's verified production Pages project is `hillstreet-app`; a direct lookup of the former `hillstreet` project name returned 404 on 2026-12-20. Open Connect already matches. Other project rows remain inventory context and are not part of the Public / Admin / App reconciliation. The API and storage names are deployment targets, not claims that each resource is provisioned or bound.
 
 Use separate project D1 bindings, authorization policies, and private storage. Reuse the organization's Zero Trust team and MCP portal. Keep public static site assets in Pages. For private files, verify bucket ownership, tenant access controls, and a restore before binding the application. R2 Standard has an included allowance but can charge overages. Under the US$0 policy, keep R2 provisioning and traffic gated until the account entitlement and an enforceable usage boundary are verified. Workers Free quotas apply across the account. See [Cloudflare pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
 
