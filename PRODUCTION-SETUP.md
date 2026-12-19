@@ -58,3 +58,8 @@ Google Workspace Admin remains deferred. Current mail DNS still contains Google 
 DNSSEC is active. The registry DS matches Cloudflare, and both Cloudflare and Google public resolvers return authenticated answers. See DOMAIN-SECURITY.md for the verified record and recovery details. No agent registrar credentials were used or nameservers changed.
 
 The captured core application remains compiled React code; the original editable React source components and source maps were not exposed by the source website. Integration code, contact backend, tests and build configuration are editable in this repository.
+
+
+## Pages reconciliation addendum (2026-12-19)
+
+Cloudflare read-back confirms that the production Pages project is `hillstreet-app`, connected to `hillstreet-org/hillstreet` on `main`. The apex and `www` custom domains are active. Production deployment `c6472d5b-3b4e-4a83-9e0f-505b3d2a6229` completed successfully for commit `ecea0919f1438a5f8f20811f6bafa2c4ca8efa3d` on 2026-12-17. The customer App hostname `app.hillstreet.space` is not configured in DNS or Pages custom domains. `admin.hillstreet.space` has a proxied DNS record but no Pages custom-domain entry or matching Worker route. The legacy `portal.hillstreet.space/*` route still targets `hillstreet-portals` and must remain until the replacement App and Admin paths pass routing, sign-in, session, authorization, isolation, and rollback tests. No production routing or authentication changes were made during this reconciliation.
