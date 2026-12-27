@@ -7,7 +7,7 @@ This setup belongs only to the HillStreet Agency website. The website remains pu
 | Component | Purpose | Access |
 | --- | --- | --- |
 | hillstreet-org/hillstreet | Source, tests, dependency updates, CI and recovery workflow | Public GitHub repository; each archive run publishes a dated `source-recovery-<UTC timestamp>` release and keeps the two newest |
-| Cloudflare Pages hillstreet | Website and contact API deployment from main | Public website; server-only database key |
+| Cloudflare Pages hillstreet-app | Website and contact API deployment from main | Public website; server-only database key |
 | Pages Functions /api/contact | Validation, duplicate protection and database submission | Same-origin POST; database RPC is server-only |
 | Supabase open-platform | Dedicated hillstreet_website_inquiries table | RLS; anonymous reads, writes and RPC execution denied |
 | R2 hillstreet-business-files | Private business files | Cloudflare administrators and operations binding; no public bucket URL |
